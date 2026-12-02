@@ -1,0 +1,132 @@
+"Summary","Description","Acceptance Criteria","Labels","Traces To"
+"US-001: See the customer's earlier complaints on one screen","As a call-centre agent, I want to see all of the customer's earlier complaints, with their status, on one screen when I open the customer, so that the customer does not have to repeat their story (BR-004).
+
+Source: 01-brd.md v0.2. Open items: DEP-01, Q-09, Q-11, Q-18, Q-19, A-04. Full notes in 02-user-stories.md.","Feature: Customer complaint history on the agent desktop
+
+  Scenario: Main path - agent sees every earlier complaint, newest first
+    Given customer CUST-TEST-001 has 3 earlier complaints:
+      | Reference     | Channel     | Status   | Received   |
+      | CMP-TEST-0001 | Call centre | Closed   | 2026-08-03 |
+      | CMP-TEST-0002 | Branch      | Resolved | 2026-10-12 |
+      | CMP-TEST-0003 | Mobile app  | Open     | 2026-11-24 |
+    When the agent opens customer CUST-TEST-001
+    Then all 3 complaints are listed on one screen
+    And each complaint shows its status and received date
+    And the complaints are in this order: CMP-TEST-0003, CMP-TEST-0002, CMP-TEST-0001
+
+  Scenario: Alternative path - complaints from every channel appear together
+    Given customer CUST-TEST-002 has one complaint logged through the mobile app
+    And one complaint logged at a branch
+    When the agent opens customer CUST-TEST-002
+    Then both complaints are listed on the same screen
+    And the agent does not need to open any other system or file to see them
+
+  Scenario: Alternative path - customer has no earlier complaints
+    Given customer CUST-TEST-003 has no earlier complaints
+    When the agent opens customer CUST-TEST-003
+    Then the screen states that the customer has no earlier complaints
+
+  Scenario: Alternative path - Arabic interface
+    Given the agent's interface language is Arabic
+    And customer CUST-TEST-001 has 3 earlier complaints
+    When the agent opens customer CUST-TEST-001
+    Then the list is laid out right to left
+    And the complaint references and dates are displayed without their characters being reordered
+
+  Scenario: Failure - history cannot be loaded
+    Given the complaint history for customer CUST-TEST-001 cannot be retrieved
+    When the agent opens customer CUST-TEST-001
+    Then the agent is told that the history could not be loaded
+    And the screen does not state that the customer has no earlier complaints","demotel-complaints;release-1;complaint-history","FR-002; BR-004"
+"US-002: Alert the supervisor two working days before a complaint breaches its resolution SLA","As a supervisor, I want to be alerted when an unresolved complaint is 2 working days from its resolve-by date, so that my team can resolve it before it breaches the regulator's SLA (BR-002).
+
+Source: 01-brd.md v0.2. Open items: DEP-02, Q-10, Q-12, Q-13, Q-14, A-01, A-02, A-05. Full notes in 02-user-stories.md.","Feature: SLA breach alert for supervisors
+
+  Scenario: Main path - supervisor is alerted 2 working days before the resolve-by date
+    Given complaint CMP-TEST-0101 was received on Thursday 26 November 2026
+    And its resolve-by date is Thursday 17 December 2026
+    And it is not resolved
+    When the working day Tuesday 15 December 2026 starts
+    Then the supervisor is alerted about CMP-TEST-0101
+    And the alert shows the complaint reference and the resolve-by date
+
+  Scenario: Alternative path - the weekend is not counted
+    Given complaint CMP-TEST-0102 was received on Sunday 29 November 2026
+    And its resolve-by date is Sunday 20 December 2026
+    And it is not resolved
+    When the working day Wednesday 16 December 2026 starts
+    Then the supervisor is alerted about CMP-TEST-0102
+    And no alert was raised for CMP-TEST-0102 on Friday 18 or Saturday 19 December 2026
+
+  Scenario: Alternative path - complaint resolved before the alert is due
+    Given complaint CMP-TEST-0103 has a resolve-by date of Thursday 17 December 2026
+    And it was resolved on Monday 14 December 2026
+    When the working day Tuesday 15 December 2026 starts
+    Then no alert is raised for CMP-TEST-0103
+
+  Scenario: Alternative path - complaint closed automatically before the alert is due
+    Given complaint CMP-TEST-0104 has a resolve-by date of Thursday 17 December 2026
+    And it was closed automatically under RULE-05 on Sunday 13 December 2026
+    When the working day Tuesday 15 December 2026 starts
+    Then no alert is raised for CMP-TEST-0104
+
+  Scenario: Failure - complaint has no resolve-by date
+    Given unresolved complaint CMP-TEST-0105 has no resolve-by date
+    When the daily alert check runs
+    Then CMP-TEST-0105 is not silently skipped
+    And the supervisor is told that CMP-TEST-0105 has no resolve-by date","demotel-complaints;release-1;sla-alert","FR-007; BR-002"
+"US-003: Show only the last four digits of the national ID on staff screens","As a compliance officer, I want every staff screen to show only the last four digits of a customer's national ID, so that customers' personal data is protected on screen and the audit finding is not repeated (BR-006).
+
+Source: 01-brd.md v0.2. Open items: Q-15, Q-17, A-03. Full notes in 02-user-stories.md.","Feature: National ID masking on staff screens
+
+  Scenario: Main path - customer view shows only the last four digits
+    Given customer CUST-TEST-001 has a national ID ending in 4821
+    When an agent opens customer CUST-TEST-001
+    Then the national ID field shows the digits 4821
+    And no other digit of the national ID is visible
+
+  Scenario Outline: Alternative path - masking applies on every staff screen
+    Given customer CUST-TEST-001 has a national ID ending in 4821
+    When a <user> opens the <screen> for customer CUST-TEST-001
+    Then only the digits 4821 of the national ID are visible
+
+    Examples:
+      | user                  | screen                |
+      | call-centre agent     | customer view         |
+      | call-centre agent     | complaint detail      |
+      | supervisor            | SLA alert (US-002)    |
+      | branch user           | customer view         |
+
+  Scenario: Alternative path - Arabic interface
+    Given the user's interface language is Arabic
+    And customer CUST-TEST-001 has a national ID ending in 4821
+    When the user opens customer CUST-TEST-001
+    Then the national ID field shows the digits 4821 in that order
+    And no other digit of the national ID is visible
+
+  Scenario: Validation - the full national ID is not sent to the screen
+    Given customer CUST-TEST-001 has a national ID ending in 4821
+    When an agent opens customer CUST-TEST-001
+    Then the data sent to the agent's browser contains only the last four digits of the national ID
+    And the full national ID cannot be revealed by copying, printing, or inspecting the page","demotel-complaints;release-1;data-protection;staff-desktop","FR-009; BR-006"
+"US-004: Show only the last four digits of the national ID in the mobile app","As a customer using the mobile app, I want the app to show only the last four digits of my national ID, so that my personal data is protected if someone else sees my screen (BR-006).
+
+Source: 01-brd.md v0.2. Open items: Q-15, Q-16, A-03. Full notes in 02-user-stories.md.","Feature: National ID masking in the mobile app
+
+  Scenario: Main path - app shows only the last four digits
+    Given customer CUST-TEST-004 has a national ID ending in 7310
+    And the customer is signed in to the mobile app
+    When the customer opens a screen that shows their national ID
+    Then only the digits 7310 are visible
+
+  Scenario: Alternative path - Arabic interface
+    Given the app language is Arabic
+    And customer CUST-TEST-004 has a national ID ending in 7310
+    When the customer opens a screen that shows their national ID
+    Then the digits 7310 are shown in that order in the right-to-left layout
+    And no other digit of the national ID is visible
+
+  Scenario: Validation - the full national ID is not sent to the app
+    Given customer CUST-TEST-004 has a national ID ending in 7310
+    When the app requests the customer's details
+    Then the response contains only the last four digits of the national ID","demotel-complaints;release-1;data-protection;mobile-app","FR-009; BR-006"
